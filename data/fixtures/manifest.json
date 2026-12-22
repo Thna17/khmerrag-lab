@@ -1,0 +1,16 @@
+{
+  "kind": "fixture",
+  "version": "synthetic-v1",
+  "release_eligible": false,
+  "license": "CC0-1.0",
+  "counts": {
+    "passages": 3,
+    "queries": 2,
+    "qrels": 5
+  },
+  "files": {
+    "corpus.jsonl": "9696de392dff3de4f224e676625f41400d6a5178bd719916d24d67c35a9e510e",
+    "queries.jsonl": "208ce1b26ccd91b72b085dc25bb9fe2520f708d741e712ac4f250ca41bf79c3b",
+    "qrels.tsv": "afa798777215807ed1ef5f13bb4929613d4aa16bcbb01653d03d643e229dd6df"
+  }
+}

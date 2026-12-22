@@ -1,0 +1,6 @@
+query_id	passage_id	relevance
+q_fixture_1	p_fixture_1	2
+q_fixture_1	p_fixture_2	0
+q_fixture_1	p_fixture_3	1
+q_fixture_2	p_fixture_2	2
+q_fixture_2	p_fixture_3	0

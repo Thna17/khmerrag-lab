@@ -1,0 +1,2 @@
+{"query_id": "q_fixture_1", "text": "តើផ្កាពណ៌ខៀវនៅឯណា?", "split": "dev", "category": "fact", "group_id": "g_fixture_1", "seed_passages": ["p_fixture_1"]}
+{"query_id": "q_fixture_2", "text": "តើឆ្មាដេកនៅកន្លែងណា?", "split": "test", "category": "paraphrase", "group_id": "g_fixture_2", "seed_passages": ["p_fixture_2"]}
