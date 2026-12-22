@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools==80.9.0", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "khmerrag-lab"
+version = "0.1.0.dev1"
+description = "CPU-first Khmer retrieval benchmark"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "beautifulsoup4==4.13.5",
+    "numpy==2.2.6",
+    "PyYAML==6.0.2",
+    "regex==2025.9.18",
+    "tokenizers==0.21.4",
+    "torch==2.8.0",
+    "transformers==4.55.4",
+]
+
+[tool.setuptools]
+packages = ["khmerrag"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
