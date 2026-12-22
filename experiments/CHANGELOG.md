@@ -48,3 +48,10 @@
   The public-to-annotator worksheet and private audit record use separate files.
 - The registered experiment configs and frozen data retain their previous
   bytes. Fixture pools exercise the annotation workflow with blank labels.
+
+## Human query worksheet
+
+- Reserved 50 distinct frozen article groups using seed 42 and topic quotas.
+  The worksheet reserves 15 dev and 35 test rows with blank author fields.
+- The converter checks the reservations against v0.1.0 and validates the
+  human-written questions before creating query JSONL.

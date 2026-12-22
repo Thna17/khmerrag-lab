@@ -15,6 +15,7 @@ dist/
 /data/benchmark/pools.tsv
 /data/benchmark/pool_audit*
 /data/benchmark/pools/
+/data/benchmark/query_worksheet*.csv
 /results/fixtures/
 /results/pilot/*
 !/results/pilot/.gitkeep

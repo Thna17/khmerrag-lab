@@ -1,12 +1,61 @@
 # Author the real Khmer dev and test queries
 
+## Frozen-corpus worksheet
+
+Open [query_worksheet.csv](query_worksheet.csv) as a UTF-8 CSV and enable
+text wrapping in the Khmer passage column. From the repository root, run
+`python -m scripts.query_worksheet create` in the project virtual
+environment to reproduce the blank worksheet. Worksheet files are local
+working artifacts and include the frozen corpus excerpts. The row includes
+the source article and pinned revision links. The corpus's CC BY-SA 4.0
+attribution terms apply to those excerpts.
+
+The worksheet reserves 15 development and 35 test queries. At seed 42, it
+selects one passage per article by sorting SHA-256 keys for article IDs
+within each topic, then sorting keys for passage IDs within each selected
+article. The first articles in each topic fill that topic's dev quota and
+the following articles fill its test quota. This balances coverage across
+topics instead of weighting questions toward the longest articles.
+Candidates have at least 100 E5 tokens and no exact-duplicate source aliases.
+Those criteria favor enough standalone text for question writing and keep
+cross-article duplicate provenance out of the sample.
+
+| Topic | Dev | Test |
+| --- | ---: | ---: |
+| Cambodian history and culture | 4 | 9 |
+| Education and general knowledge | 4 | 9 |
+| Geography and environment | 4 | 8 |
+| Science and technology | 3 | 9 |
+
+Edit only **question** and **question_category**. Write the natural Khmer
+question, and select `fact`, `paraphrase`, or `variation`. Save as UTF-8 CSV
+with the original header. The converter carries each reserved passage ID
+into `seed_passages`. That evidence remains unjudged. If related articles
+would lead you to ask the same information need across splits, flag them
+for manual review before conversion.
+
+```bash
+source .venv/bin/activate
+python -m scripts.query_worksheet convert
+python -m khmerrag.cli validate --config configs/benchmark.yaml --queries
+```
+
+Use `--worksheet data/benchmark/query_worksheet.completed.csv` with
+`convert` if you saved your edits to a separate CSV. Conversion checks all 50
+reservations, duplicates, splits, seed IDs and required fields before writing
+JSONL. It protects a different populated query file from replacement.
+Bring the validated queries and their SHA-256 back for review before any
+real pooling.
+
+## Direct JSONL authoring
+
 Write the actual queries in [queries.jsonl](queries.jsonl). Copy rows from
 [queries.template.jsonl](queries.template.jsonl), fill in the blank fields,
 and save as UTF-8 with one JSON object per line. The template contains two
 empty rows to show the format. Keep each original Khmer question in the
 `text` field.
 
-## Plan the split
+### Plan the split
 
 Aim for 50–60 queries, with 10–15 dev and 40–45 test. A minimum pilot has
 10 dev and 20 test. Across the full set, aim for about 40% direct factual
@@ -19,7 +68,7 @@ group within one split. For example, a group can use `g_kmwiki_<page_id>` when
 all its evidence comes from a single article. Use a shared group ID for
 closely related articles that support the same information need.
 
-## Write and check each row
+### Write and check each row
 
 | Field | What to enter |
 | --- | --- |
@@ -40,7 +89,7 @@ To look up evidence, use the [frozen corpus](../processed/corpus.jsonl) and
 copy the `passage_id` field from the relevant record. The record also contains
 the article title, revision URL and passage text.
 
-## Validate from the repository root
+### Validate from the repository root
 
 ```bash
 source .venv/bin/activate
