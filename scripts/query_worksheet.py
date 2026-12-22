@@ -37,11 +37,16 @@ def fixed_fields(row: Reservation) -> dict[str, str]:
 
 
 def worksheet_bytes(rows: tuple[Reservation, ...]) -> bytes:
+    return encode_worksheet([
+        {**fixed_fields(row), "question": "", "question_category": ""} for row in rows
+    ])
+
+
+def encode_worksheet(rows: list[dict[str, str]]) -> bytes:
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=COLUMNS, lineterminator="\r\n")
     writer.writeheader()
-    for row in rows:
-        writer.writerow({**fixed_fields(row), "question": "", "question_category": ""})
+    writer.writerows(rows)
     return stream.getvalue().encode("utf-8-sig")
 
 
@@ -49,12 +54,13 @@ def _linefeeds(text: str) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
-def convert_worksheet(
-    sheet: Path, reservations: tuple[Reservation, ...], corpus: RetrievalCorpus,
-) -> tuple[bytes, QuerySet]:
+def read_worksheet(
+    sheet: Path, contents: bytes, reservations: tuple[Reservation, ...],
+) -> list[tuple[int, dict[str, str]]]:
     expected = {row.query_id: fixed_fields(row) for row in reservations}
-    submitted = {}
-    with sheet.open(encoding="utf-8-sig", newline="") as stream:
+    seen: set[str] = set()
+    rows = []
+    with io.StringIO(contents.decode("utf-8-sig"), newline="") as stream:
         reader = csv.DictReader(stream, strict=True)
         if reader.fieldnames != list(COLUMNS):
             raise ValueError(f"{sheet}: preserve the original worksheet columns and order.")
@@ -65,27 +71,38 @@ def convert_worksheet(
             query_id = row["query_id"]
             if query_id not in expected:
                 raise ValueError(f"{location}: unknown worksheet query ID {query_id!r}.")
-            if query_id in submitted:
+            if query_id in seen:
                 raise ValueError(f"{location}: duplicate worksheet query ID {query_id}.")
             for field in FIXED_FIELDS:
                 if _linefeeds(row[field]) != _linefeeds(expected[query_id][field]):
                     raise ValueError(f"{location}: {query_id} has a changed {field}; restore the reserved value.")
-            for field in ("question", "question_category"):
-                if not row[field].strip():
-                    raise ValueError(f"{location}: {query_id} is missing {field}.")
-            submitted[query_id] = {
-                "query_id": query_id,
-                "text": row["question"],
-                "split": row["split"],
-                "category": row["question_category"].strip(),
-                "group_id": row["group_id"],
-                "seed_passages": [row["passage_id"]],
-            }
-    missing = [query_id for query_id in expected if query_id not in submitted]
+            seen.add(query_id)
+            rows.append((reader.line_num, row))
+    missing = [query_id for query_id in expected if query_id not in seen]
     if missing:
         raise ValueError(f"{sheet}: {len(missing)} missing worksheet rows, starting with {missing[0]}.")
-    data = "".join(json.dumps(submitted[query_id], ensure_ascii=False) + "\n"
-                   for query_id in expected).encode("utf-8")
+    return rows
+
+
+def convert_worksheet(
+    sheet: Path, reservations: tuple[Reservation, ...], corpus: RetrievalCorpus,
+) -> tuple[bytes, QuerySet]:
+    submitted = {}
+    for line_number, row in read_worksheet(sheet, sheet.read_bytes(), reservations):
+        query_id = row["query_id"]
+        for field in ("question", "question_category"):
+            if not row[field].strip():
+                raise ValueError(f"{sheet}:{line_number}: {query_id} is missing {field}.")
+        submitted[query_id] = {
+            "query_id": query_id,
+            "text": row["question"],
+            "split": row["split"],
+            "category": row["question_category"].strip(),
+            "group_id": row["group_id"],
+            "seed_passages": [row["passage_id"]],
+        }
+    data = "".join(json.dumps(submitted[row.query_id], ensure_ascii=False) + "\n"
+                   for row in reservations).encode("utf-8")
     return data, parse_queries(data, sheet, corpus, enforce_disjoint_groups=True)
 
 
@@ -95,16 +112,21 @@ def write_output(path: Path, data: bytes, *, allow_empty: bool = False) -> None:
         return
     if old is not None and not (allow_empty and not old):
         raise ValueError(f"{path}: refusing to overwrite an existing nonempty or edited file.")
+    write_checked(path, data, old)
+
+
+def write_checked(path: Path, data: bytes, original: bytes | None) -> None:
+    """Save complete bytes atomically and reject a stale editing snapshot."""
     with NamedTemporaryFile(dir=path.parent, prefix=".worksheet-", delete=False) as stream:
         staged = Path(stream.name)
         try:
             stream.write(data)
             stream.close()
-            if old is None:
+            if original is None:
                 path.hardlink_to(staged)
             else:
-                if path.read_bytes() != old:
-                    raise ValueError(f"{path}: destination changed while converting.")
+                if path.read_bytes() != original:
+                    raise ValueError(f"{path}: file changed on disk. Reopen it before editing.")
                 staged.replace(path)
         finally:
             staged.unlink(missing_ok=True)

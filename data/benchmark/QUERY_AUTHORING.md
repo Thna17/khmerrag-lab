@@ -2,7 +2,22 @@
 
 ## Frozen-corpus worksheet
 
-Open [query_worksheet.csv](query_worksheet.csv) as a UTF-8 CSV and enable
+To author questions one at a time, run this from the repository root.
+
+```bash
+.venv/bin/python -m scripts.edit_queries
+```
+
+The editor opens [query_worksheet.csv](query_worksheet.csv), shows each
+passage and the current progress, and saves when you finish the question and
+pick `1` for fact, `2` for paraphrase, or `3` for variation. Use `/skip`,
+`/back`, or `/edit q_dev_001` at the question prompt to move between rows.
+Use `/quit` to exit. The next launch starts at the first unfinished answer.
+Press Enter on a saved answer to keep its text while reviewing its category.
+Use `/validate` to run the existing converter's checks without writing JSONL.
+The editor also runs those checks after the last unanswered row is saved.
+
+If you prefer a spreadsheet, open the worksheet as a UTF-8 CSV and enable
 text wrapping in the Khmer passage column. From the repository root, run
 `python -m scripts.query_worksheet create` in the project virtual
 environment to reproduce the blank worksheet. Worksheet files are local
