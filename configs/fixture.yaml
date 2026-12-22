@@ -1,0 +1,37 @@
+dataset:
+  kind: fixture
+  version: "synthetic-v1"
+  corpus: ../data/fixtures/corpus.jsonl
+  manifest: ../data/fixtures/manifest.json
+  queries: ../data/fixtures/queries.jsonl
+  qrels: ../data/fixtures/qrels.tsv
+output_root: ../results/fixtures
+seed: 42
+chunking:
+  target_min_tokens: 160
+  target_max_tokens: 220
+  max_tokens_with_prefix: 256
+  overlap_tokens: 0
+lexical:
+  k1: 1.5
+  b: 0.75
+  grapheme_ngrams: [2, 3]
+dense:
+  model_id: intfloat/multilingual-e5-small
+  model_revision: null
+  device: cpu
+  dimensions: 384
+  dtype: float32
+  batch_size: 4
+hybrid:
+  candidates_per_system: 50
+  rrf_k: 60
+pool:
+  depth_per_system: 10
+  enforce_disjoint_groups: true
+profile:
+  warmups: 5
+  repeats: 5
+  intra_op_threads: 2
+  inter_op_threads: 1
+  rss_sample_ms: 50
