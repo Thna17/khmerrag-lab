@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile
 from khmerrag.config import load_config
 from khmerrag.dataset import RetrievalCorpus
 from khmerrag.queries import QuerySet, parse_queries
-from khmerrag.worksheet import Reservation, load_reservations
+from khmerrag.worksheet import Reservation, load_reservations, pilot_reservations
 
 DEFAULT_SHEET = Path("data/benchmark/query_worksheet.csv")
 FIXED_FIELDS = (
@@ -132,18 +132,41 @@ def write_checked(path: Path, data: bytes, original: bytes | None) -> None:
             staged.unlink(missing_ok=True)
 
 
+def shrink_worksheet(sheet: Path, original: tuple[Reservation, ...]) -> tuple[int, Path]:
+    snapshot = sheet.read_bytes()
+    rows = {row["query_id"]: row for _, row in read_worksheet(sheet, snapshot, original)}
+    pilot = pilot_reservations(original)
+    kept_ids = {row.query_id for row in pilot}
+    dropped_answers = [
+        query_id for query_id, row in rows.items()
+        if query_id not in kept_ids and (row["question"].strip() or row["question_category"].strip())
+    ]
+    if dropped_answers:
+        raise ValueError(f"Pilot would drop saved entries: {', '.join(dropped_answers)}.")
+    backup = sheet.with_name(f"{sheet.stem}.original-50{sheet.suffix}")
+    write_output(backup, snapshot)
+    retained = [rows[row.query_id] for row in pilot]
+    write_checked(sheet, encode_worksheet(retained), snapshot)
+    saved = sum(bool(row["question"].strip() and row["question_category"].strip()) for row in retained)
+    return saved, backup
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("create", "convert"))
+    parser.add_argument("action", choices=("create", "convert", "shrink"))
     parser.add_argument("--config", type=Path, default=Path("configs/benchmark.yaml"))
     parser.add_argument("--worksheet", type=Path, default=DEFAULT_SHEET)
     args = parser.parse_args(argv)
     try:
         config = load_config(args.config)
-        corpus, reservations = load_reservations(config)
-        if args.action == "create":
+        if args.action in ("create", "shrink"):
             if args.worksheet.resolve() in (config.corpus, config.manifest, config.queries, config.qrels):
                 raise ValueError("Choose a worksheet path separate from corpus and query files.")
+        corpus, reservations = load_reservations(config, original=args.action == "shrink")
+        if args.action == "shrink":
+            saved, backup = shrink_worksheet(args.worksheet, reservations)
+            print(f"{args.worksheet}: 10 dev, 20 test; {saved} saved entries preserved. Backup: {backup}")
+        elif args.action == "create":
             write_output(args.worksheet, worksheet_bytes(reservations))
             counts = Counter(row.split for row in reservations)
             print(f"{args.worksheet}: {counts['dev']} dev, {counts['test']} test; question fields blank.")

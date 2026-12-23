@@ -135,7 +135,7 @@ available hits from either component. Each list contributes
 zero and ties use ascending passage ID. Hybrid uses the two existing indexes.
 
 Use the [query authoring guide](data/benchmark/QUERY_AUTHORING.md) and the
-[50-passage worksheet](data/benchmark/query_worksheet.csv) or the
+[30-passage pilot worksheet](data/benchmark/query_worksheet.csv) or the
 [direct JSONL template](data/benchmark/queries.template.jsonl) to fill in
 [`data/benchmark/queries.jsonl`](data/benchmark/queries.jsonl). Each row
 has a unique `query_id`, original Khmer `text`, `split` (`dev` or `test`),

@@ -25,22 +25,24 @@ working artifacts and include the frozen corpus excerpts. The row includes
 the source article and pinned revision links. The corpus's CC BY-SA 4.0
 attribution terms apply to those excerpts.
 
-The worksheet reserves 15 development and 35 test queries. At seed 42, it
-selects one passage per article by sorting SHA-256 keys for article IDs
-within each topic, then sorting keys for passage IDs within each selected
-article. The first articles in each topic fill that topic's dev quota and
-the following articles fill its test quota. This balances coverage across
-topics instead of weighting questions toward the longest articles.
-Candidates have at least 100 E5 tokens and no exact-duplicate source aliases.
-Those criteria favor enough standalone text for question writing and keep
-cross-article duplicate provenance out of the sample.
+The 30-query pilot retains 10 development and 20 test rows from the original
+50-row worksheet. Within each topic and split, it keeps the earliest rows
+from the original deterministic seed-42 sample. Those rows retain their
+query IDs, article groups, evidence and split assignments. IDs can have
+gaps where unused rows were removed. The original sample uses one passage
+per article, with at least 100 E5 tokens and no exact-duplicate source aliases.
 
 | Topic | Dev | Test |
 | --- | ---: | ---: |
-| Cambodian history and culture | 4 | 9 |
-| Education and general knowledge | 4 | 9 |
-| Geography and environment | 4 | 8 |
-| Science and technology | 3 | 9 |
+| Cambodian history and culture | 4 | 5 |
+| Education and general knowledge | 2 | 5 |
+| Geography and environment | 2 | 5 |
+| Science and technology | 2 | 5 |
+
+For an existing 50-row copy, quit the editor and run
+`python -m scripts.query_worksheet shrink`. The command backs up the
+original CSV and stops if the pilot would omit any saved entry. Reopen the
+editor after migration to load the 30 rows.
 
 Edit only **question** and **question_category**. Write the natural Khmer
 question, and select `fact`, `paraphrase`, or `variation`. Save as UTF-8 CSV
@@ -56,7 +58,7 @@ python -m khmerrag.cli validate --config configs/benchmark.yaml --queries
 ```
 
 Use `--worksheet data/benchmark/query_worksheet.completed.csv` with
-`convert` if you saved your edits to a separate CSV. Conversion checks all 50
+`convert` if you saved your edits to a separate CSV. Conversion checks all 30
 reservations, duplicates, splits, seed IDs and required fields before writing
 JSONL. It protects a different populated query file from replacement.
 Bring the validated queries and their SHA-256 back for review before any

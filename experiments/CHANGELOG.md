@@ -55,3 +55,11 @@
   The worksheet reserves 15 dev and 35 test rows with blank author fields.
 - The converter checks the reservations against v0.1.0 and validates the
   human-written questions before creating query JSONL.
+
+## 30-query pilot worksheet
+
+- The authoring target is 10 dev and 20 test queries, following the minimum
+  pilot in SPEC.md. The worksheet takes a deterministic subset of the
+  original reservations and retains their article groups, IDs and splits.
+- The local migration archives the original worksheet and refuses to drop
+  saved entries. Query review remains a separate gate before pooling.

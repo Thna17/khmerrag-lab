@@ -15,6 +15,12 @@ TOPIC_QUOTAS = {
     "Geography and environment": (4, 8),
     "Science and technology": (3, 9),
 }
+PILOT_QUOTAS = {
+    "Cambodian history and culture": (4, 5),
+    "Education and general knowledge": (2, 5),
+    "Geography and environment": (2, 5),
+    "Science and technology": (2, 5),
+}
 MIN_EVIDENCE_TOKENS = 100
 
 
@@ -71,7 +77,27 @@ def sample_evidence(passages: list[Evidence], seed: int) -> tuple[Reservation, .
     )
 
 
-def load_reservations(config: Config) -> tuple[RetrievalCorpus, tuple[Reservation, ...]]:
+def pilot_reservations(reservations: tuple[Reservation, ...]) -> tuple[Reservation, ...]:
+    """Retain the first reserved rows in each topic and split, with their original IDs."""
+    remaining = {
+        (topic, split): quota
+        for topic, quotas in PILOT_QUOTAS.items()
+        for split, quota in zip(("dev", "test"), quotas)
+    }
+    selected = []
+    for row in reservations:
+        key = (row.evidence.topic, row.split)
+        if remaining[key]:
+            selected.append(row)
+            remaining[key] -= 1
+    if any(remaining.values()):
+        raise ValueError("The original reservations cannot fill the 30-query pilot quotas.")
+    return tuple(selected)
+
+
+def load_reservations(
+    config: Config, *, original: bool = False,
+) -> tuple[RetrievalCorpus, tuple[Reservation, ...]]:
     if config.kind != "benchmark":
         raise ValueError("Use the benchmark config to generate a frozen-corpus worksheet.")
     corpus = load_retrieval_corpus(config)
@@ -87,4 +113,5 @@ def load_reservations(config: Config) -> tuple[RetrievalCorpus, tuple[Reservatio
         )
         for row in map(json.loads, content.splitlines())
     ]
-    return corpus, sample_evidence(passages, config.seed)
+    reservations = sample_evidence(passages, config.seed)
+    return corpus, reservations if original else pilot_reservations(reservations)

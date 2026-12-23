@@ -122,3 +122,54 @@ def test_output_will_not_replace_existing_questions(tmp_path):
     with pytest.raises(ValueError, match="refusing to overwrite"):
         write_output(path, b"other", allow_empty=True)
     assert path.read_bytes() == b"example"
+
+
+def test_shrink_preserves_answers_and_split_assignments(tmp_path, sources):
+    from khmerrag.dataset import RetrievalCorpus
+    from khmerrag.worksheet import pilot_reservations
+    from scripts.query_worksheet import (
+        convert_worksheet, encode_worksheet, read_worksheet, shrink_worksheet, worksheet_bytes,
+    )
+
+    original = sample_evidence(sources, 42)
+    pilot = pilot_reservations(original)
+    sheet = tmp_path / "worksheet.csv"
+    saved_ids = {row.query_id for row in original[:6]}
+    rows = [row for _, row in read_worksheet(sheet, worksheet_bytes(original), original)]
+    for row in rows:
+        if row["query_id"] in saved_ids:
+            row.update(question=f"Synthetic question {row['query_id']}", question_category="fact")
+    original_bytes = encode_worksheet(rows)
+    sheet.write_bytes(original_bytes)
+
+    saved, backup = shrink_worksheet(sheet, original)
+    assert saved == 6 and backup.read_bytes() == original_bytes
+    reduced = [row for _, row in read_worksheet(sheet, sheet.read_bytes(), pilot)]
+    assert Counter(row["split"] for row in reduced) == {"dev": 10, "test": 20}
+    assert reduced == [row for row in rows if row["query_id"] in {r.query_id for r in pilot}]
+    for row in reduced:
+        if not row["question"]:
+            row.update(question=f"Synthetic question {row['query_id']}", question_category="fact")
+    sheet.write_bytes(encode_worksheet(reduced))
+    corpus = RetrievalCorpus(
+        tuple(row.passage_id for row in sources), tuple(row.khmer_text for row in sources), "", "",
+    )
+    _, converted = convert_worksheet(sheet, pilot, corpus)
+    assert len(converted.queries) == 30
+
+
+def test_shrink_refuses_to_drop_an_answer(tmp_path, sources):
+    from khmerrag.worksheet import pilot_reservations
+    from scripts.query_worksheet import encode_worksheet, read_worksheet, shrink_worksheet, worksheet_bytes
+
+    original = sample_evidence(sources, 42)
+    pilot_ids = {row.query_id for row in pilot_reservations(original)}
+    sheet = tmp_path / "worksheet.csv"
+    rows = [row for _, row in read_worksheet(sheet, worksheet_bytes(original), original)]
+    omitted = next(row for row in rows if row["query_id"] not in pilot_ids)
+    omitted["question"] = "Synthetic saved answer"
+    data = encode_worksheet(rows)
+    sheet.write_bytes(data)
+    with pytest.raises(ValueError, match="would drop saved entries"):
+        shrink_worksheet(sheet, original)
+    assert sheet.read_bytes() == data
