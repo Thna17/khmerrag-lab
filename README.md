@@ -207,3 +207,18 @@ lookups. Pass the local JSON mapping from reserved test ID to question.
 The run retains the question text and input hash locally. Each target remains
 the passage that informed the question. Other passages that answer the question
 can also be relevant, so these scores measure recovery of the designated source.
+
+Profile the natural-query pilot sequentially, one process per system.
+
+```bash
+for system in bm25-whitespace bm25-grapheme dense hybrid; do
+  .venv/bin/python -m scripts.profile_natural_pilot --system "$system" \
+    --questions results/pilot/ai-natural-khmer/questions-v1.json || break
+done
+```
+
+The profiler records cold setup separately, runs five non-test warmups, then
+times five seeded shuffles of the 20 queries. Warm timings include query
+encoding and fusion where applicable. Sampled process-tree RSS includes
+startup and requests. A separate diagnostic pass records designated-source
+ranks beyond the timed top 10, up to the hybrid's candidate union.
