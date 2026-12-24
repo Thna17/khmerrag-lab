@@ -63,3 +63,12 @@
   original reservations and retains their article groups, IDs and splits.
 - The local migration archives the original worksheet and refuses to drop
   saved entries. Query review remains a separate gate before pooling.
+
+## Automated source-recovery pilot
+
+- Approved a separate `automated-known-item-v1` protocol. It derives lookup
+  text from 20 reserved test passages and scores recovery of each known source
+  across all four retrieval systems.
+- Run outputs are local under `results/pilot/automated-known-item/`. The
+  pilot uses frozen v0.1.0 and existing index artifacts. Its automatic
+  targets provide no human relevance judgments.

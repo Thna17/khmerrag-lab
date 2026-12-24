@@ -171,3 +171,25 @@ Before generating real pools, review the workflow, write and review the human
 queries, and record the hash from `validate --config configs/benchmark.yaml
 --queries`. After approval to generate real pools, use the benchmark config
 with `pool --split dev` or `pool --split test`.
+
+## Automated source-recovery pilot
+
+Run this pilot after building the three underlying indexes with the benchmark
+config. It requires the pinned local E5 model and the frozen v0.1.0 corpus.
+
+```bash
+.venv/bin/python -m scripts.run_automated_pilot
+```
+
+The `automated-known-item-v1` protocol builds 20 lookup queries from the
+reserved test passages. Each lookup combines the article title with the
+first 32 graphemes of its source passage after whitespace normalization.
+Its target is the single passage used to construct it. The script scores
+the top results of whitespace BM25, grapheme BM25, exact E5 and RRF hybrid
+for recovery of that target. The reserved dev passages are unused.
+
+The local run JSON under `results/pilot/automated-known-item/` records the
+lookups, source IDs, rankings, scores and input hashes. The task measures
+source recovery with verbatim lexical overlap. Other passages may also be
+relevant. These figures should be interpreted as an automated smoke pilot,
+separate from any human-validated retrieval results or latency benchmark.
