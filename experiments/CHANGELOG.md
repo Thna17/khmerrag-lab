@@ -72,3 +72,9 @@
 - Run outputs are local under `results/pilot/automated-known-item/`. The
   pilot uses frozen v0.1.0 and existing index artifacts. Its automatic
   targets provide no human relevance judgments.
+
+## AI-authored natural Khmer pilot
+
+- Added `ai-natural-khmer-v1` for natural, AI-authored questions paired with the
+  same 20 source passages as the excerpt-based pilot. Question text and run
+  results are stored locally. No annotation pools or human judgments were used.

@@ -5,6 +5,7 @@ import json
 import math
 import os
 import platform
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -14,12 +15,13 @@ from time import perf_counter
 import regex
 
 from khmerrag.config import load_config
-from khmerrag.experiments import create_run_directory
+from khmerrag.experiments import create_run_directory, file_sha256
 from khmerrag.hybrid import COMPONENT_DEPTH, COMPONENTS, fuse
 from khmerrag.worksheet import Reservation, load_reservations
 from khmerrag.wikimedia import save_json
 
 PROTOCOL_VERSION = "automated-known-item-v1"
+NATURAL_PROTOCOL_VERSION = "ai-natural-khmer-v1"
 EXCERPT_GRAPHEMES = 32
 
 
@@ -39,7 +41,31 @@ def known_item_metrics(ids: Sequence[str], target: str) -> dict[str, float]:
     }
 
 
-def run(config_path: Path) -> Path:
+def load_natural_queries(path: Path, selected: Sequence[Reservation]) -> dict[str, str]:
+    def unique_keys(pairs: list[tuple[str, str]]) -> dict[str, str]:
+        output: dict[str, str] = {}
+        for key, value in pairs:
+            if key in output:
+                raise ValueError(f"{path}: duplicate query ID {key}.")
+            output[key] = value
+        return output
+
+    questions = json.loads(path.read_bytes(), object_pairs_hook=unique_keys)
+    if not isinstance(questions, dict) or questions.keys() != {row.query_id for row in selected}:
+        raise ValueError(f"{path}: expected one question for each reserved test ID.")
+    seen = set()
+    for row in selected:
+        question = questions[row.query_id]
+        if not isinstance(question, str) or not question.strip().endswith("?") or not regex.search(r"\p{Script=Khmer}", question):
+            raise ValueError(f"{path}: expected a Khmer question ending in '?' for {row.query_id}.")
+        normalized = regex.sub(r"[\s\p{Cf}\p{P}]+", "", unicodedata.normalize("NFC", question).casefold())
+        if normalized in seen:
+            raise ValueError(f"{path}: duplicate question text for {row.query_id}.")
+        seen.add(normalized)
+    return questions
+
+
+def run(config_path: Path, natural_queries: Path | None = None) -> Path:
     for setting in ("OMP_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
         os.environ[setting] = "2"
     from khmerrag.dense import model_identity
@@ -50,11 +76,21 @@ def run(config_path: Path) -> Path:
     selected = [row for row in reservations if row.split == "test"]
     if len(selected) != 20:
         raise ValueError(f"Expected 20 reserved test passages; got {len(selected)}.")
+    if natural_queries is None:
+        questions = {row.query_id: query_text(row) for row in selected}
+        protocol = PROTOCOL_VERSION
+        query_rule = f"article title + first {EXCERPT_GRAPHEMES} graphemes of whitespace-normalized source text"
+        directory = "automated-known-item"
+    else:
+        questions = load_natural_queries(natural_queries, selected)
+        protocol = NATURAL_PROTOCOL_VERSION
+        query_rule = "AI-authored natural Khmer questions based on the source facts"
+        directory = "ai-natural-khmer"
     start = perf_counter()
     searchers = {name: load_searcher(config, corpus, name) for name in INDEX_SYSTEMS}
     records = []
     for row in selected:
-        text = query_text(row)
+        text = questions[row.query_id]
         rankings = {
             name: searcher.rank(text, COMPONENT_DEPTH if name in COMPONENTS else 10)
             for name, searcher in searchers.items()
@@ -75,13 +111,14 @@ def run(config_path: Path) -> Path:
     for name in (*INDEX_SYSTEMS, "hybrid"):
         scores = [item["systems"][name]["metrics"] for item in records]
         summary[name] = {metric: mean(score[metric] for score in scores) for metric in scores[0]}
-    output = create_run_directory(replace(config, output_root=config.output_root / "automated-known-item"))
+    output = create_run_directory(replace(config, output_root=config.output_root / directory))
     path = output / "run.json"
     save_json(path, {
-        "protocol_version": PROTOCOL_VERSION,
+        "protocol_version": protocol,
         "dataset_kind": "automated_known_item",
         "human_validated": False,
-        "query_rule": f"article title + first {EXCERPT_GRAPHEMES} graphemes of whitespace-normalized source text",
+        "query_rule": query_rule,
+        "question_file_sha256": file_sha256(natural_queries) if natural_queries is not None else None,
         "target_rule": "Only the passage used to generate the lookup counts as a hit.",
         "config_sha256": config.sha256, "corpus_sha256": corpus.corpus_sha256,
         "manifest_sha256": corpus.manifest_sha256, "seed": config.seed,
@@ -97,9 +134,10 @@ def run(config_path: Path) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path("configs/benchmark.yaml"))
+    parser.add_argument("--natural-queries", type=Path, help="JSON mapping from reserved test ID to Khmer question.")
     args = parser.parse_args()
     try:
-        run(args.config)
+        run(args.config, args.natural_queries)
     except (OSError, ValueError, RuntimeError, KeyError) as exc:
         parser.error(str(exc))
 

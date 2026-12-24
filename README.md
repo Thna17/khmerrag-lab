@@ -193,3 +193,17 @@ lookups, source IDs, rankings, scores and input hashes. The task measures
 source recovery with verbatim lexical overlap. Other passages may also be
 relevant. These figures should be interpreted as an automated smoke pilot,
 separate from any human-validated retrieval results or latency benchmark.
+
+### AI-authored natural Khmer variant
+
+The separate `ai-natural-khmer-v1` pilot uses the same test source passages and
+source-recovery metrics with AI-authored Khmer questions instead of excerpt
+lookups. Pass the local JSON mapping from reserved test ID to question.
+
+```bash
+.venv/bin/python -m scripts.run_automated_pilot --natural-queries results/pilot/ai-natural-khmer/questions-v1.json
+```
+
+The run retains the question text and input hash locally. Each target remains
+the passage that informed the question. Other passages that answer the question
+can also be relevant, so these scores measure recovery of the designated source.
